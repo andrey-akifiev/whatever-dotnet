@@ -6,6 +6,12 @@ namespace WhateverDotNet.Reports.Parser.CSharp;
 
 public class CSharpParser : ITestResultsParser
 {
+    private readonly TestLogParserOptions _testLogParserOptions;
+
+    public CSharpParser(TestLogParserOptions? testLogParserOptions = null)
+    {
+        _testLogParserOptions = testLogParserOptions ?? TestLogParserOptions.Default;
+    }
     public async Task<IEnumerable<WhateverTestCase>> ParseTestCasesAsync(
         string outputLocation,
         CancellationToken cancellationToken = default)
@@ -38,8 +44,10 @@ public class CSharpParser : ITestResultsParser
                 .Select(t =>
                     new WhateverTestCase
                     {
-                        Title = t.TestName,
-                        TestSteps = TestLogParser.ParseSteps(t.StdOut!),
+                        Id = t.WorkItemTestId,
+                        Title = t.WorkItemTestTitle ?? t.TestName,
+                        Attributes = t.PropertyAttributes,
+                        TestSteps = TestLogParser.ParseSteps(t.StdOut!, _testLogParserOptions),
                     }));
     }
 }

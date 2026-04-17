@@ -19,7 +19,7 @@
         <RepositoryUrl>https://github.com/andrey-akifiev/whatever-dotnet</RepositoryUrl>
         <RepositoryType>git</RepositoryType>
         <SymbolPackageFormat>snupkg</SymbolPackageFormat>
-        <Version>0.1.0-preview.3</Version>
+        <Version>0.1.0-preview.4</Version>
     </PropertyGroup>
 
     <ItemGroup>

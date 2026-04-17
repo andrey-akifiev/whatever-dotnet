@@ -39,6 +39,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WhateverDotNet.API.Abstract
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WhateverDotNet.Configuration.Abstractions", "WhateverDotNet.Configuration.Abstractions\WhateverDotNet.Configuration.Abstractions.csproj", "{081B22EB-EA41-4C66-AF21-C7092DDD28EE}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WhateverDotNet.TestResults.Readers.Trx", "WhateverDotNet.TestResults.Readers.Trx\WhateverDotNet.TestResults.Readers.Trx.csproj", "{1C6E1EA8-D668-4464-AE64-13B565F43F40}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WhateverDotNet.TestResults.Formatters.Html", "WhateverDotNet.TestResults.Formatters.Html\WhateverDotNet.TestResults.Formatters.Html.csproj", "{9355B7A2-C091-462B-8964-B1F84D38378F}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -117,6 +121,14 @@ Global
 		{081B22EB-EA41-4C66-AF21-C7092DDD28EE}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{081B22EB-EA41-4C66-AF21-C7092DDD28EE}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{081B22EB-EA41-4C66-AF21-C7092DDD28EE}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1C6E1EA8-D668-4464-AE64-13B565F43F40}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1C6E1EA8-D668-4464-AE64-13B565F43F40}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1C6E1EA8-D668-4464-AE64-13B565F43F40}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1C6E1EA8-D668-4464-AE64-13B565F43F40}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9355B7A2-C091-462B-8964-B1F84D38378F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9355B7A2-C091-462B-8964-B1F84D38378F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9355B7A2-C091-462B-8964-B1F84D38378F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9355B7A2-C091-462B-8964-B1F84D38378F}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

@@ -69,10 +69,10 @@ public class Program
             testResult.Attributes = new Dictionary<string, object>
             {
                 { WorkItemStandardFields.AreaPath, "TTO Assets\\SDP - MDM" },
-                { "Custom.Automation_Status", "Not Automated" },
-                { "Custom.Release", "8.0 INCR" },
+                { "Custom.Automation_Status", "Automated" },
+                { "Custom.Release", "N/A" },
                 { "Custom.TestDomain", "Core-IDB" },
-                { "Custom.Test_Type", "Smoke" },
+                { "Custom.Test_Type", "Regression" },
             };
         }
 
@@ -100,7 +100,6 @@ public class Program
     
     private static async Task RunWithOptions(Options opts)
     {
-        throw new NotImplementedException();
     }
     
     private static void HandleParseError(IEnumerable<Error> errors)

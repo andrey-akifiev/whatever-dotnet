@@ -6,9 +6,11 @@ namespace WhateverDotNet.Reports.Parser.CSharp;
 
 public static class ServiceCollectionExtensions
 {
-    public static IServiceCollection AddCSharpTestResultsParser(this IServiceCollection services)
+    public static IServiceCollection AddCSharpTestResultsParser(
+        this IServiceCollection services,
+        TestLogParserOptions? testLogParserOptions = null)
     {
-        services.AddSingleton<ITestResultsParser, CSharpParser>();
+        services.AddSingleton<ITestResultsParser>(_ => new CSharpParser(testLogParserOptions));
         return services;
     }
 }
