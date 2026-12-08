@@ -26,7 +26,8 @@ public static class ServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Registers the default <see cref="ILogMessageFormatter"/> used for API-call step logging.
+    /// Registers the default <see cref="ILogMessageFormatter"/> used to format API-call log messages
+    /// (for example, when handling <see cref="BaseJsonRestClient.RequestSent"/>).
     /// </summary>
     /// <param name="services">Service collection.</param>
     /// <returns>The same <paramref name="services"/> instance for chaining.</returns>

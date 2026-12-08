@@ -4,6 +4,12 @@ using Microsoft.VisualStudio.Services.WebApi;
 
 using WhateverDotNet.Reporting.AzureDevOps.Exceptions;
 
+using TestConfiguration = Microsoft.VisualStudio.Services.TestManagement.TestPlanning.WebApi.TestConfiguration;
+using TestPlan = Microsoft.VisualStudio.Services.TestManagement.TestPlanning.WebApi.TestPlan;
+using TestPoint = Microsoft.VisualStudio.Services.TestManagement.TestPlanning.WebApi.TestPoint;
+using TestSuite = Microsoft.VisualStudio.Services.TestManagement.TestPlanning.WebApi.TestSuite;
+using TestVariable = Microsoft.VisualStudio.Services.TestManagement.TestPlanning.WebApi.TestVariable;
+
 namespace WhateverDotNet.Reporting.AzureDevOps.AzureDevOpsClient;
 
 public class AzureTestPlansGateway(AzureDevOpsService azureDevOpsService, ILoggerFactory? loggerFactory)
@@ -11,6 +17,86 @@ public class AzureTestPlansGateway(AzureDevOpsService azureDevOpsService, ILogge
 {
     private readonly ILogger<AzureTestPlansGateway>? _logger = loggerFactory?.CreateLogger<AzureTestPlansGateway>();
 
+    public async Task AddTestCasesToTestSuiteAsync(
+        string projectName,
+        int testPlanId,
+        int testSuiteId,
+        IEnumerable<int> testCaseIds,
+        int? configurationId = null,
+        CancellationToken cancellationToken = default)
+    {
+        int[] ids = testCaseIds as int[] ?? testCaseIds.ToArray();
+        if (ids.Length == 0)
+        {
+            return;
+        }
+
+        await Client
+            .AddTestCasesToSuiteAsync(
+                ids
+                    .Select(tci => CreateSuiteTestCaseParameters(tci, configurationId is null ? null : [configurationId.Value]))
+                    .ToList(),
+                projectName,
+                testPlanId,
+                testSuiteId,
+                cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    public async Task UpdateSuiteTestCaseConfigurationsAsync(
+        string projectName,
+        int testPlanId,
+        int testSuiteId,
+        IEnumerable<(int TestCaseId, IReadOnlyCollection<int> ConfigurationIds)> assignments,
+        CancellationToken cancellationToken = default)
+    {
+        (int TestCaseId, IReadOnlyCollection<int> ConfigurationIds)[] payload =
+            assignments as (int, IReadOnlyCollection<int>)[] ?? assignments.ToArray();
+        if (payload.Length == 0)
+        {
+            return;
+        }
+
+        await Client
+            .UpdateSuiteTestCasesAsync(
+                payload
+                    .Select(a => CreateSuiteTestCaseParameters(a.TestCaseId, a.ConfigurationIds))
+                    .ToList(),
+                projectName,
+                testPlanId,
+                testSuiteId,
+                cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private static SuiteTestCaseCreateUpdateParameters CreateSuiteTestCaseParameters(
+        int testCaseId,
+        IEnumerable<int>? configurationIds)
+    {
+        var parameters = new SuiteTestCaseCreateUpdateParameters
+        {
+            workItem = new WorkItem { Id = testCaseId },
+        };
+
+        if (configurationIds is null)
+        {
+            return parameters;
+        }
+
+        int[] ids = configurationIds as int[] ?? configurationIds.ToArray();
+        if (ids.Length == 0)
+        {
+            return parameters;
+        }
+
+        parameters.PointAssignments = ids
+            .Distinct()
+            .Select(id => new Configuration { ConfigurationId = id })
+            .ToList();
+
+        return parameters;
+    }
+    
     public async Task<TestConfiguration> CreateTestConfigurationAsync(
         string projectName,
         string configurationName,
@@ -181,7 +267,6 @@ public class AzureTestPlansGateway(AzureDevOpsService azureDevOpsService, ILogge
         string projectName,
         int testPlanId,
         int testSuiteId,
-        string testCaseId,
         CancellationToken cancellationToken = default)
     {
         string? continuationToken = null;
@@ -194,7 +279,8 @@ public class AzureTestPlansGateway(AzureDevOpsService azureDevOpsService, ILogge
                     project: projectName,
                     planId: testPlanId,
                     suiteId: testSuiteId,
-                    testCaseId: testCaseId,
+                    includePointDetails: true,
+                    isRecursive: true,
                     continuationToken: continuationToken,
                     cancellationToken: cancellationToken)
                 .ConfigureAwait(false);

@@ -16,6 +16,11 @@ public class AzureTestResultsGateway(AzureDevOpsService azureDevOpsService, ILog
         CancellationToken cancellationToken = default)
     {
         TestCaseResult[] testCaseResults = testResults as TestCaseResult[] ?? testResults.ToArray();
+        if (testCaseResults.Length == 0)
+        {
+            return Array.Empty<TestCaseResult>();
+        }
+
         List<TestCaseResult> results = new(testCaseResults.Length);
 
         const int batchSize = 200;
@@ -60,6 +65,21 @@ public class AzureTestResultsGateway(AzureDevOpsService azureDevOpsService, ILog
                 cancellationToken: cancellationToken)
             .ConfigureAwait(false);
     }
+
+    public Task<TestRun> CreateTestRunAsync(
+        string projectName,
+        string testRunName,
+        int testPlanId,
+        int? releaseId,
+        int? releaseEnvironmentId,
+        CancellationToken cancellationToken = default)
+        => CreateTestRunAsync(
+            projectName,
+            testRunName,
+            testPlanId,
+            releaseId?.ToString(),
+            releaseEnvironmentId?.ToString(),
+            cancellationToken);
     
     public async Task<TestRun> CreateTestRunAsync(
         string projectName,
@@ -84,6 +104,38 @@ public class AzureTestResultsGateway(AzureDevOpsService azureDevOpsService, ILog
                             ? null
                             : $"vstfs:///ReleaseManagement/Environment/{environmentId}"),
                 projectName,
+                cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    public async Task<IEnumerable<TestCaseResult>> GetTestResultsAsync(
+        string projectName,
+        int testRunId,
+        CancellationToken cancellationToken = default)
+    {
+        return await Client
+            .GetTestResultsAsync(
+                projectName,
+                testRunId,
+                detailsToInclude: ResultDetails.Iterations
+                                  | ResultDetails.WorkItems
+                                  | ResultDetails.SubResults
+                                  | ResultDetails.Point,
+                cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    public async Task<IEnumerable<TestCaseResult>> UpdateTestResultAsync(
+        string projectName,
+        int testRunId,
+        IEnumerable<TestCaseResult> testResults,
+        CancellationToken cancellationToken = default)
+    {
+        return await Client
+            .UpdateTestResultsAsync(
+                testResults.ToArray(),
+                projectName,
+                testRunId,
                 cancellationToken: cancellationToken)
             .ConfigureAwait(false);
     }

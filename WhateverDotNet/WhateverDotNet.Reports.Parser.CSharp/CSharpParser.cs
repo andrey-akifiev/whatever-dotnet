@@ -44,9 +44,12 @@ public class CSharpParser : ITestResultsParser
                 .Select(t =>
                     new WhateverTestCase
                     {
-                        Id = t.WorkItemTestId,
-                        Title = t.WorkItemTestTitle ?? t.TestName,
                         Attributes = t.PropertyAttributes,
+                        DurationInMs = (decimal?)t.Duration?.TotalMilliseconds,
+                        Error = t.StdErr,
+                        Id = t.WorkItemTestId,
+                        TestOutcome = t.Outcome,
+                        Title = t.WorkItemTestTitle ?? t.TestName,
                         TestSteps = TestLogParser.ParseSteps(t.StdOut!, _testLogParserOptions),
                     }));
     }

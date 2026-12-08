@@ -22,8 +22,12 @@ public class TrxParser
         foreach (XElement unit in results.Elements(Ns + "UnitTestResult"))
         {
             string testName = (string?)unit.Attribute("testName") ?? string.Empty;
+            string? durationStr = (string?)unit.Attribute("duration");
+            
+            TimeSpan? duration = durationStr is not null ? TimeSpan.Parse(durationStr) : null;
             string outcome = (string?)unit.Attribute("outcome") ?? string.Empty;
             string stdOut = unit.Element(Ns + "Output")?.Element(Ns + "StdOut")?.Value ?? string.Empty;
+            string? stdErr = unit.Element(Ns + "Output")?.Element(Ns + "ErrorInfo")?.Value;
             string trxTestId = (string?)unit.Attribute("testId") ?? string.Empty;
 
             definitionsByTestId.TryGetValue(trxTestId, out IReadOnlyDictionary<string, string>? rawProps);
@@ -36,8 +40,10 @@ public class TrxParser
                 new TrxTestResult
                 {
                     TestName = testName,
+                    Duration = duration,
                     Outcome = outcome,
                     StdOut = stdOut,
+                    StdErr = stdErr,
                     WorkItemTestId = workItemId,
                     WorkItemTestTitle = workItemTitle,
                     PropertyAttributes = attributes,

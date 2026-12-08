@@ -24,7 +24,33 @@ public class TestSuitesRepository(
     private readonly TestPlansRepository _testPlansRepository = testPlansRepository 
         ?? throw new ArgumentNullException(nameof(testPlansRepository));
 
-    private async Task<TestSuite?> GetTestSuiteByNameAsync(
+    public Task AddTestCasesToTestSuiteAsync(
+        int testPlanId,
+        int testSuiteId,
+        IEnumerable<int> testCaseIds,
+        int? configurationId = null,
+        CancellationToken cancellationToken = default)
+        => _azureTestPlansGateway.AddTestCasesToTestSuiteAsync(
+            _azureDevOpsOptions.ProjectName!,
+            testPlanId: testPlanId,
+            testSuiteId: testSuiteId,
+            testCaseIds: testCaseIds,
+            configurationId: configurationId,
+            cancellationToken: cancellationToken);
+
+    public Task UpdateSuiteTestCaseConfigurationsAsync(
+        int testPlanId,
+        int testSuiteId,
+        IEnumerable<(int TestCaseId, IReadOnlyCollection<int> ConfigurationIds)> assignments,
+        CancellationToken cancellationToken = default)
+        => _azureTestPlansGateway.UpdateSuiteTestCaseConfigurationsAsync(
+            _azureDevOpsOptions.ProjectName!,
+            testPlanId,
+            testSuiteId,
+            assignments,
+            cancellationToken);
+    
+    public async Task<TestSuite?> GetTestSuiteByNameAsync(
         string testPlanName,
         string testSuiteName,
         CancellationToken cancellationToken = default) 

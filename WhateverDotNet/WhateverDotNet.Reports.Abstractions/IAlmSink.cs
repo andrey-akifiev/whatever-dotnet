@@ -8,5 +8,7 @@ public interface IAlmSink
         CancellationToken cancellationToken = default);
     
     public Task SyncTestResultsAsync(
+        IEnumerable<WhateverTestCase> testCases,
+        WhateverTestRunSpecification options,
         CancellationToken cancellationToken = default);
 }

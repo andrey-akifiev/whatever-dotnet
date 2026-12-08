@@ -3,6 +3,7 @@
 Abstractions and helpers for building **JSON-based REST API clients**, including:
 
 - `BaseJsonRestClient`: reusable base class for sending JSON requests and deserializing JSON responses
+- `RequestSent` / `ResponseReceived` events for custom API-call logging
 - DI helpers to register logging utilities
 - Test-execution logging abstractions (useful for NUnit / BDD-style step output)
 
@@ -12,13 +13,15 @@ Abstractions and helpers for building **JSON-based REST API clients**, including
 dotnet add package WhateverDotNet.API.Abstractions --prerelease
 ```
 
-## What’s inside
+## What's inside
 
 - **Base client**: `WhateverDotNet.API.Abstractions.BaseJsonRestClient`
   - Sends requests via an initialized `HttpClient`
   - Serializes request bodies to JSON and deserializes responses from JSON
-  - Logs outgoing calls (trace logger + optional test-step logger)
+  - Raises `RequestSent` and `ResponseReceived` events for custom logging hooks
+  - Optional structured tracing via `ILogger<BaseJsonRestClient>`
 - **Options**: `BaseJsonRestClientOptions` (`BaseUrl`, `Timeout`)
+- **Events**: `CustomApiCallLoggerEventArgs` (caller method, HTTP method, endpoint path, serialized payload)
 - **Logging**:
   - `ITestExecutionLogger` (test output abstraction)
   - `NUnitTestExecutionLogger` (writes to `Console`)
@@ -26,10 +29,11 @@ dotnet add package WhateverDotNet.API.Abstractions --prerelease
 - **DI**: `ServiceCollectionExtensions`
   - `AddApiLogMessageFormatter()`
   - `AddNUnitTestExecutionLogger(options)`
+- **Exceptions**: `HttpClientNotInitializedException`
 
 ## Basic usage
 
-Create your API client by inheriting from `BaseJsonRestClient` and implementing `ExecuteAndAssertAsync`.
+Create your API client by inheriting from `BaseJsonRestClient`, call `CreateClient` to initialize the `HttpClient`, then use the `Try*AsJsonAsync` helpers.
 
 ```csharp
 using System.Net;
@@ -41,17 +45,25 @@ using Microsoft.Extensions.Logging;
 using WhateverDotNet.API.Abstractions;
 using WhateverDotNet.API.Abstractions.Logging;
 
-public sealed class MyApiClient : IDisposable
+public sealed class MyApiClient : BaseJsonRestClient
 {
-    private BaseJsonRestClient _client;
-
     public MyApiClient(
         BaseJsonRestClientOptions options,
         ILogMessageFormatter formatter,
-        ITestExecutionLogger? apiLogger,
+        ITestExecutionLogger? testExecutionLogger,
         ILoggerFactory? loggerFactory = null)
+        : base(options, loggerFactory)
     {
-        _client = new BaseJsonRestClient(options, logFormatter, testExecutionLogger, loggerFactory);
+        if (testExecutionLogger is not null)
+        {
+            RequestSent += (_, args) =>
+                testExecutionLogger.LogStep(
+                    formatter.FormatLogMessage(
+                        args.ClientMethodName,
+                        args.HttpMethod,
+                        args.EndpointPath,
+                        args.SerializedPayload));
+        }
     }
 
     public void ConnectAs(string bearerToken)
@@ -60,45 +72,15 @@ public sealed class MyApiClient : IDisposable
         CreateClient($"Bearer {bearerToken}");
     }
 
-    public void Dispose()
+    public async Task<MyDto> GetSomethingAsync(CancellationToken cancellationToken = default)
     {
-        _client?.Dispose();
-    }
+        (MyDto? response, HttpResponseMessage message) =
+            await TryGetAsJsonAsync<MyDto>("/v1/something", cancellationToken: cancellationToken);
 
-    public Task<MyDto> GetSomethingAsync(CancellationToken cancellationToken = default)
-        => InvokeAndAssertAsync(
-              (cancellationToken) => TryGetSomethingAsync(cancellationToken),
-              HttpStatusCode.OK,
-              cancellationToken);
+        message.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.Should().NotBeNull();
 
-    public async Task<(MyDto Response, HttpResponseMessage Message)> TryGetSomethingAsync(
-        CancellationToken cancellationToken = default)
-            => TryGetAsJsonAsync<MyDto>("/v1/something", cancellationToken: cancellationToken);
-    
-    protected Task<TResponse> InvokeAndAssertAsync<TResponse>(
-        Func<CancellationToken, Task<(TResponse? Response, HttpResponseMessage Message)>> invocationFunction,
-        HttpStatusCode expectedStatusCode,
-        CancellationToken cancellationToken = default)
-        where TResponse : BaseResponse
-            => _client.InvokeAndAssertAsync(
-                    invocationFunction,
-                    (invocationResult, _) => AssertResponse(invocationResult, expectedStatusCode),
-                    cancellationToken);
-
-    private TResponse AssertResponse<TResponse>(
-        (TResponse? Response, HttpResponseMessage Message) result,
-        HttpStatusCode expectedStatusCode)
-            where TResponse : BaseResponse
-    {
-        result.Message.StatusCode.Should().Be(expectedStatusCode);
-
-        result.Response.Should().NotBeNull();
-        result.Response.Errors.Should().BeNull();
-        result.Response.ErrorMessages.Should().BeNull();
-        result.Response.IsSuccess.Should().BeTrue();
-        result.Response.Status.Should().Be((int)expectedStatusCode);
-
-        return result.Response;
+        return response!;
     }
 }
 
@@ -109,6 +91,7 @@ public sealed record MyDto(string Id);
 
 ```csharp
 using Microsoft.Extensions.DependencyInjection;
+
 using WhateverDotNet.API.Abstractions.Extensions;
 using WhateverDotNet.API.Abstractions.Logging;
 
@@ -126,6 +109,15 @@ services.AddNUnitTestExecutionLogger(new TestExecutionLoggerOptions
 
 ## Notes
 
-- `BaseJsonRestClient` expects `_httpClient` to be initialized (for example in a `ConnectAs(...)` method). If it isn’t, calls throw `HttpClientNotInitializedException`.
+- `BaseJsonRestClient` expects `_httpClient` to be initialized (for example via `CreateClient(...)`). If it isn't, calls throw `HttpClientNotInitializedException`.
+- API-call logging is opt-in: subscribe to `RequestSent` / `ResponseReceived` and wire your own `ITestExecutionLogger`, telemetry, or other handlers.
 - The default JSON serializer options use camelCase naming and are case-insensitive on property names.
 
+## Release notes
+
+### 0.1.0-preview.6
+
+- **Breaking change**: `BaseJsonRestClient` no longer accepts `ILogMessageFormatter` / `ITestExecutionLogger` in its constructor. Use the `RequestSent` and `ResponseReceived` events instead.
+- Added `CustomApiCallLoggerEventArgs` and `RequestSent` / `ResponseReceived` events for extensible API-call logging.
+- Added `TryPostAsJsonAsync<TResponse>` overload without a request body.
+- `CreateClient` now throws `ArgumentException` (instead of `ArgumentNullException`) for blank tokens or missing base URLs.

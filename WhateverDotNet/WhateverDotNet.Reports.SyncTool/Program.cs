@@ -37,7 +37,10 @@ public class Program
     {
         HostApplicationBuilder builder = Host.CreateApplicationBuilder(args);
         
-        builder.Services.AddLogging(loggingBuilder => loggingBuilder.AddConsole());
+        builder.Services.AddLogging(loggingBuilder =>
+            loggingBuilder
+                .AddConsole()
+                .SetMinimumLevel(LogLevel.Trace));
         
         builder.Services.AddMemoryCache();
 
@@ -70,7 +73,7 @@ public class Program
             {
                 { WorkItemStandardFields.AreaPath, "TTO Assets\\SDP - MDM" },
                 { "Custom.Automation_Status", "Automated" },
-                { "Custom.Release", "N/A" },
+                { "Custom.Release", "9.5 INCR" },
                 { "Custom.TestDomain", "Core-IDB" },
                 { "Custom.Test_Type", "Regression" },
             };
@@ -91,6 +94,17 @@ public class Program
                 testResults,
                 CancellationToken.None);
 
+        await azureDevOps
+            .SyncTestResultsAsync(
+                testResults,
+                new WhateverTestRunSpecification("Cucumber Test Run")
+                {
+                    ConfigurationName = "DEV",
+                    TestPlanName = "TTO Assets",
+                    TestSuiteName = "92876 : [Dataset] Implement HTTP endpoint to retrieve schema metadata" // "AzureDevOps Integration",
+                },
+                CancellationToken.None); 
+        
         (await Parser
                 .Default
                 .ParseArguments<Options>(args)

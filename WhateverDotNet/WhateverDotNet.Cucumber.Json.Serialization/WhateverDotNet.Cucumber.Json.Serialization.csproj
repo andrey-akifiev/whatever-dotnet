@@ -7,7 +7,7 @@
     </PropertyGroup>
 
     <ItemGroup>
-      <PackageReference Include="Gherkin" Version="39.0.0" />
+      <PackageReference Include="Gherkin" Version="43.1.0" />
     </ItemGroup>
 
 </Project>

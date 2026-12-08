@@ -5,6 +5,8 @@ public class TrxTestResult
     public string? TestName { get; init; }
 
     public string? ClassName { get; init; }
+    
+    public TimeSpan? Duration { get; init; }
 
     public string? Outcome { get; init; }
 

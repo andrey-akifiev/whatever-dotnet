@@ -15,14 +15,19 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<AzureTestPlansGateway>();
         services.AddSingleton<AzureTestResultsGateway>();
         services.AddSingleton<AzureWorkItemsGateway>();
+        services.AddSingleton<AzureReleasesGateway>();
 
+        services.AddSingleton<EnvironmentsRepository>();
+        services.AddSingleton<ReleasesRepository>();
+        services.AddSingleton<TestCasesRepository>();
         services.AddSingleton<TestConfigurationsRepository>();
         services.AddSingleton<TestPlansRepository>();
+        services.AddSingleton<TestPointsRepository>();
+        services.AddSingleton<TestRunRepository>();
         services.AddSingleton<TestSuitesRepository>();
         services.AddSingleton<TestVariablesRepository>();
         services.AddSingleton<WorkItemsRepository>();
         services.AddSingleton<WorkItemTypesRepository>();
-        services.AddSingleton<TestCasesRepository>();
         
         services.AddSingleton<IAlmSink, AzureDevOpsSink>();
         

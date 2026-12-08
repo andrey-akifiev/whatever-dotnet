@@ -18,7 +18,7 @@ public static class StepsXmlBuilder
         }
 
         XElement stepsEl = new("steps", new XAttribute("id", "0"));
-        int stepIdx = 1;
+        int stepIdx = 2;
         foreach (var step in steps)
         {
             string action = WrapStepCellAsCode(step.Action);
@@ -26,7 +26,7 @@ public static class StepsXmlBuilder
             XElement stepEl = new("step",
                 new XAttribute("id", stepIdx.ToString()),
                 new XAttribute("type", "ValidateStep"),
-                new XElement("parameterizedString", new XAttribute("isformatted", "true"), step.Action),
+                new XElement("parameterizedString", new XAttribute("isformatted", "true"), action),
                 new XElement("parameterizedString", new XAttribute("isformatted", "true"), expected),
                 new XElement("description"));
             stepsEl.Add(stepEl);

@@ -51,6 +51,7 @@ public class WorkItemsRepository : IDisposable
         string projectName,
         string workItemType,
         IReadOnlyDictionary<string, object?> values,
+        string[]? fields = null,
         CancellationToken cancellationToken = default)
     {
         await LockObject
@@ -62,12 +63,18 @@ public class WorkItemsRepository : IDisposable
             IReadOnlyDictionary<string, object?> workItemValues =
                 await FilterNonActualValuesAsync(workItemType, values).ConfigureAwait(false);
 
-            WorkItem workItem = await _azureWorkItemsGateway
+            int workItemId = (await _azureWorkItemsGateway
                 .CreateWorkItemAsync(
                     projectName,
                     workItemType,
                     ConvertToJsonAddDocument(workItemValues),
                     cancellationToken)
+                .ConfigureAwait(false))
+                .Id
+                !.Value;
+            
+            WorkItem workItem = await _azureWorkItemsGateway
+                .GetWorkItemByIdAsync(workItemId, fields, cancellationToken)
                 .ConfigureAwait(false);
             
             _logger?.LogDebug(
@@ -212,11 +219,21 @@ public class WorkItemsRepository : IDisposable
         }
     }
 
+    public async Task<int> GetLastWorkItemRevisionAsync(int workItemId, CancellationToken cancellationToken = default)
+    {
+        return (await _azureWorkItemsGateway
+                .GetWorkItemRevisionsAsync(workItemId, cancellationToken)
+                .ConfigureAwait(false))
+            .Max(wi => wi.Rev)
+            ?? 1;
+    }
+
     public async Task<WorkItem> UpdateWorkItemAsync(
         string projectName,
         string workItemType,
         int workItemId,
         IReadOnlyDictionary<string, object?> values,
+        string[]? fields = null,
         CancellationToken cancellationToken = default)
     {
         if (!TryGetCachedWorkItem(workItemType, workItemId, out WorkItem? cachedWorkItem))
@@ -238,6 +255,10 @@ public class WorkItemsRepository : IDisposable
         if (AreValuesEqual(values, actualValues))
         {
             // Values are the same as current, no update needed, so we can skip the update call to Azure DevOps.
+            _logger?.LogDebug(
+                "Inspected WorkItem of type '{WorkItemType}' with ID '{WorkItemId}'",
+                workItemType,
+                workItemId);
             return cachedWorkItem;
         }
         
@@ -250,13 +271,22 @@ public class WorkItemsRepository : IDisposable
             IReadOnlyDictionary<string, object?> workItemValues =
                 await FilterNonActualValuesAsync(workItemType, values).ConfigureAwait(false);
 
-            WorkItem workItem = await _azureWorkItemsGateway
-                .CreateWorkItemAsync(
+            await _azureWorkItemsGateway
+                .UpdateWorkItemAsync(
                     projectName,
-                    workItemType,
+                    workItemId,
                     ConvertToJsonAddDocument(workItemValues),
                     cancellationToken)
                 .ConfigureAwait(false);
+            
+            WorkItem workItem = await _azureWorkItemsGateway
+                .GetWorkItemByIdAsync(workItemId, fields, cancellationToken)
+                .ConfigureAwait(false);
+            
+            _logger?.LogDebug(
+                "Updated WorkItem of type '{WorkItemType}' with ID '{WorkItemId}'",
+                workItemType,
+                workItemId);
             
             AddToCache(workItem);
 

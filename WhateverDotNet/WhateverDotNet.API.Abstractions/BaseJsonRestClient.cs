@@ -8,22 +8,18 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Net.Http.Headers;
 
 using WhateverDotNet.API.Abstractions.Exceptions;
-using WhateverDotNet.API.Abstractions.Logging;
 
 namespace WhateverDotNet.API.Abstractions;
 
 /// <summary>
 /// Base class for JSON-based REST API clients.
-/// Provides helper methods for sending JSON requests, logging steps, and deserializing JSON responses.
+/// Provides helper methods for sending JSON requests, deserializing JSON responses,
+/// and raising <see cref="RequestSent"/> / <see cref="ResponseReceived"/> events for custom API-call logging.
 /// </summary>
 /// <param name="options">Client configuration options (base URL, timeout).</param>
-/// <param name="logFormatter">Formatter used to produce readable API call messages.</param>
-/// <param name="testExecutionLogger">Optional test-execution logger for recording steps.</param>
 /// <param name="loggerFactory">Optional logger factory for structured tracing.</param>
 public class BaseJsonRestClient(
     BaseJsonRestClientOptions options,
-    ILogMessageFormatter logFormatter,
-    ITestExecutionLogger? testExecutionLogger,
     ILoggerFactory? loggerFactory = null)
     : IDisposable
 {
@@ -33,18 +29,6 @@ public class BaseJsonRestClient(
         PropertyNameCaseInsensitive = true,
         WriteIndented = true,
     };
-    
-    private readonly ILogMessageFormatter _formatter = logFormatter
-        ?? throw new ArgumentNullException(nameof(logFormatter));
-    
-    /// <summary>
-    /// Optional logger for recording API call steps in test execution logs.
-    /// If not provided, API calls will not be logged in test reports,
-    /// but structured logging via <see cref="_logger"/> may still occur if a logger factory is given.
-    /// </summary>
-    // ReSharper disable once InconsistentNaming
-    protected readonly ITestExecutionLogger? _apiLogger = testExecutionLogger 
-        ?? throw new ArgumentNullException(nameof(testExecutionLogger));
     
     /// <summary>
     /// Optional logger for recording API call details in structured logs (e.g. for debugging or telemetry).
@@ -65,6 +49,18 @@ public class BaseJsonRestClient(
     /// </summary>
     // ReSharper disable once InconsistentNaming
     protected HttpClient? _httpClient;
+
+    /// <summary>
+    /// Raised before an HTTP request is sent.
+    /// Subscribe to this event to record API-call steps in test output or other custom loggers.
+    /// </summary>
+    public EventHandler<CustomApiCallLoggerEventArgs>? RequestSent;
+
+    /// <summary>
+    /// Raised after the HTTP response is received for a sent request.
+    /// Subscribe to this event to record response-related steps in test output or other custom loggers.
+    /// </summary>
+    public EventHandler<CustomApiCallLoggerEventArgs>? ResponseReceived;
 
     /// <summary>
     /// Disposes the underlying <see cref="HttpClient"/> (if created).
@@ -121,22 +117,15 @@ public class BaseJsonRestClient(
     /// <param name="authorizationToken">Authorization token/header value to send with requests.</param>
     /// <param name="additionalHeaders">Optional additional headers to attach to all requests.</param>
     /// <returns>A configured <see cref="HttpClient"/> instance.</returns>
-    /// <exception cref="ArgumentNullException">
+    /// <exception cref="ArgumentException">
     /// Thrown when <paramref name="authorizationToken"/> is blank, or when <see cref="BaseJsonRestClientOptions.BaseUrl"/> is not set.
     /// </exception>
     public virtual HttpClient CreateClient(
         string authorizationToken,
         IReadOnlyDictionary<string, string>? additionalHeaders = null)
     {
-        if (string.IsNullOrWhiteSpace(authorizationToken))
-        {
-            throw new ArgumentNullException(nameof(authorizationToken));
-        }
-        
-        if (string.IsNullOrWhiteSpace(_options.BaseUrl))
-        {
-            throw new ArgumentNullException(nameof(_options.BaseUrl));
-        }
+        ArgumentException.ThrowIfNullOrWhiteSpace(authorizationToken);
+        ArgumentException.ThrowIfNullOrWhiteSpace(_options.BaseUrl, nameof(_options.BaseUrl));
         
         _httpClient?.Dispose();
 
@@ -178,7 +167,7 @@ public class BaseJsonRestClient(
     /// Executes an API call and asserts that its result matches the expected HTTP status code.
     /// </summary>
     /// <param name="invocationFunction">Function performing the API call and returning deserialized response and raw message.</param>
-    /// <param name="assertionFunction">Function validating th response returned by the API call.</param>
+    /// <param name="assertionFunction">Function validating the response returned by the API call.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <typeparam name="TResponse">Response DTO type.</typeparam>
     /// <returns>The deserialized response.</returns>
@@ -187,7 +176,8 @@ public class BaseJsonRestClient(
         Func<(TResponse? Response, HttpResponseMessage Message), HttpStatusCode, TResponse> assertionFunction,
         CancellationToken cancellationToken = default)
     {
-        var result = await invocationFunction(cancellationToken).ConfigureAwait(false);
+        (TResponse? Response, HttpResponseMessage Message) result =
+            await invocationFunction(cancellationToken).ConfigureAwait(false);
         return assertionFunction(result, HttpStatusCode.OK);
     }
 
@@ -252,7 +242,24 @@ public class BaseJsonRestClient(
                 cancellationToken)
             .ConfigureAwait(false);
     }
-    
+
+    /// <summary>
+    /// Sends an HTTP POST request and attempts to deserialize the response as JSON.
+    /// </summary>
+    /// <param name="endpointPath">Endpoint path relative to <see cref="BaseJsonRestClientOptions.BaseUrl"/>.</param>
+    /// <param name="additionalHeaders">Optional request headers.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <param name="callerClientMethodName">Caller method name used for logging.</param>
+    /// <typeparam name="TResponse">Response DTO type.</typeparam>
+    /// <returns>A tuple with the deserialized response (if any) and the raw HTTP message.</returns>
+    public virtual Task<(TResponse? Response, HttpResponseMessage Message)> TryPostAsJsonAsync<TResponse>(
+        string endpointPath,
+        IReadOnlyDictionary<string, string>? additionalHeaders = null,
+        CancellationToken cancellationToken = default,
+        [CallerMemberName] string? callerClientMethodName = null)
+        => TryPostAsJsonAsync<TResponse>(
+            endpointPath, null, additionalHeaders, cancellationToken, callerClientMethodName);
+
     /// <summary>
     /// Sends an HTTP POST request and attempts to deserialize the response as JSON.
     /// </summary>
@@ -330,7 +337,7 @@ public class BaseJsonRestClient(
     /// <exception cref="HttpClientNotInitializedException">
     /// Thrown when <see cref="_httpClient"/> is not initialized.
     /// </exception>
-    protected virtual Task<HttpResponseMessage> SendAsJsonAsync(
+    protected virtual async Task<HttpResponseMessage> SendAsJsonAsync(
         HttpMethod method,
         string endpointPath,
         object? requestBody,
@@ -361,18 +368,25 @@ public class BaseJsonRestClient(
         }
         
         _logger?.LogTrace(
-            "Sending {HttpMethod} request to endpoint {EndpointPath} with body: {RequestBody}",
+            "Sending '{HttpMethod}' request to endpoint '{EndpointPath}' with body: '''{RequestBody}'''",
             method,
             endpointPath,
             requestBody);
-        _apiLogger?.LogStep(
-            _formatter.FormatLogMessage(
-                callerClientMethodName,
-                method.ToString(),
-                endpointPath,
-                serializedPayload));
+        
+        CustomApiCallLoggerEventArgs eventArgs = new(
+            callerClientMethodName,
+            method.ToString(),
+            endpointPath,
+            serializedPayload);
 
-        return _httpClient.SendAsync(request, cancellationToken);
+        OnRequestSent(eventArgs);
+
+        HttpResponseMessage responseMessage =
+            await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+
+        OnResponseReceived(eventArgs);
+
+        return responseMessage;
     }
     
     /// <summary>
@@ -384,4 +398,14 @@ public class BaseJsonRestClient(
         => payload is null
             ? null
             : JsonSerializer.Serialize(payload, JsonOptions);
+
+    private void OnRequestSent(CustomApiCallLoggerEventArgs args)
+    {
+        RequestSent?.Invoke(this, args);
+    }
+
+    private void OnResponseReceived(CustomApiCallLoggerEventArgs args)
+    {
+        ResponseReceived?.Invoke(this, args);
+    }
 }

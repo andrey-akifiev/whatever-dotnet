@@ -101,6 +101,9 @@ public class AzureWorkItemsGateway(AzureDevOpsService azureDevOpsService, ILogge
             .GetWorkItemAsync(
                 workItemId,
                 fields: fields,
+                expand: fields is null
+                    ? WorkItemExpand.All
+                    : WorkItemExpand.None,
                 cancellationToken: cancellationToken)
             .ConfigureAwait(false);
     }
@@ -228,6 +231,9 @@ public class AzureWorkItemsGateway(AzureDevOpsService azureDevOpsService, ILogge
                 {
                     Fields = fieldsToInclude,
                     Ids = workItemIds,
+                    Expand = fieldsToInclude is null
+                        ? WorkItemExpand.All
+                        : WorkItemExpand.None,
                 },
                 cancellationToken: cancellationToken)
             .ConfigureAwait(false);

@@ -16,6 +16,7 @@ public class TestCasesRepository(WorkItemsRepository repository)
             TestCaseStandardFields.Description,
             TestCaseStandardFields.Id,
             TestCaseStandardFields.Parameters,
+            TestCaseStandardFields.Revision,
             TestCaseStandardFields.State,
             TestCaseStandardFields.Steps,
             TestCaseStandardFields.Tags,
@@ -30,12 +31,17 @@ public class TestCasesRepository(WorkItemsRepository repository)
     public Task<WorkItem> CreateTestCaseAsync(
         string projectName,
         WhateverTestCase testCase,
+        string[]? fields = null,
         CancellationToken cancellationToken = default)
         => _workItemsRepository
             .CreateWorkItemAsync(
                 projectName,
                 WorkItemTypes.TestCase,
                 UnionTestCaseValues(testCase),
+                fields: DefaultFields
+                    .Union(fields ?? Array.Empty<string>())
+                    .Distinct()
+                    .ToArray(),
                 cancellationToken);
 
     public void Dispose()
@@ -52,13 +58,17 @@ public class TestCasesRepository(WorkItemsRepository repository)
             .GetWorkItemsAsync(
                 projectName,
                 WorkItemTypes.TestCase,
-                fields: fields ?? DefaultFields,
+                fields: DefaultFields
+                    .Union(fields ?? Array.Empty<string>())
+                    .Distinct()
+                    .ToArray(),
                 areaPath,
                 cancellationToken);
     
     public Task<WorkItem> UpdateTestCaseAsync(
         string projectName,
         WhateverTestCase testCase,
+        string[]? fields = null,
         CancellationToken cancellationToken = default)
         => _workItemsRepository
             .UpdateWorkItemAsync(
@@ -66,6 +76,10 @@ public class TestCasesRepository(WorkItemsRepository repository)
                 WorkItemTypes.TestCase,
                 int.Parse(testCase.Id ?? throw new InvalidOperationException()),
                 UnionTestCaseValues(testCase),
+                fields: DefaultFields
+                    .Union(fields ?? Array.Empty<string>())
+                    .Distinct()
+                    .ToArray(),
                 cancellationToken);
 
     private Dictionary<string, object?> UnionTestCaseValues(WhateverTestCase testCase)
